@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOTTE OPEN - 실시간 응원 메시지 송출</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: #79D1ED;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .container {
+            background-color: white;
+            margin: 40px 40px 10px 40px;
+            flex: 1;
+            border-radius: 8px;
+            display: flex;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .left-panel {
+            width: 40%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-right: 2px dashed #ccc;
+            padding: 20px;
+            text-align: center;
+        }
+        .qr-title {
+            font-size: 24px;
+            font-weight: bold;
+            line-height: 1.4;
+            margin-bottom: 30px;
+        }
+        .qr-title span {
+            color: #E50012;
+        }
+        .qr-image {
+            width: 220px;
+            height: 220px;
+            background-color: #eee;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+            font-weight: bold;
+            color: #666;
+            border: 1px solid #ddd;
+        }
+        .right-panel {
+            width: 60%;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+        .message-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .message-item {
+            display: flex;
+            align-items: center;
+            background-color: #F4F9FC;
+            padding: 15px 20px;
+            margin-bottom: 15px;
+            border-radius: 30px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            /* 새 메시지가 뜰 때 부드럽게 나타나는 애니메이션 효과 */
+            animation: fadeIn 0.5s ease-out; 
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .msg-nickname {
+            font-weight: bold;
+            width: 25%;
+            color: #333;
+            font-size: 16px;
+            border-right: 1px solid #ddd;
+            padding-right: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .msg-text {
+            width: 75%;
+            padding-left: 20px;
+            color: #444;
+            font-size: 16px;
+        }
+        .footer-logo {
+            text-align: center;
+            color: #0A1931;
+            font-size: 28px;
+            font-weight: 900;
+            padding: 15px 0;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="left-panel">
+            <div class="qr-title">
+                <span>QR코드</span>를 스캔하여<br>
+                선수들에게 응원 메시지를<br>
+                보내주세요!
+            </div>
+            <div class="qr-image" id="qr-container">
+                [ QR 코드 영역 ]
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <ul class="message-list" id="display-list"></ul>
+        </div>
+    </div>
+
+    <div class="footer-logo">
+        LOTTE OPEN
+    </div>
+
+    <div style="text-align: center; margin-bottom: 20px;">
+        <button onclick="clearAllMessages()" style="background-color: #666; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 14px;">
+            데이터 초기화 (관리자용)
+        </button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 🔥 [주의] 이 부분을 본인의 파이어베이스 키값으로 똑같이 덮어씌워 주세요!
+          const firebaseConfig = {
+            apiKey: "AIzaSyAkgyNVDOT_VHkBsknq3On-37CjXfw6oBc",
+            authDomain: "lotte-open-event.firebaseapp.com",
+            projectId: "lotte-open-event",
+            storageBucket: "lotte-open-event.firebasestorage.app",
+            messagingSenderId: "542094366841",
+            appId: "1:542094366841:web:b269bc77fb4bda3dd35ca8"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const displayList = document.getElementById('display-list');
+
+        // 'cheers' 데이터베이스에서 최신순(시간 역순)으로 데이터를 정렬하는 규칙 설정
+        const q = query(collection(db, "cheers"), orderBy("timestamp", "desc"));
+
+        // 온스냅샷(onSnapshot)은 파이어베이스의 치트키 같은 기능입니다.
+        // 데이터베이스에 변화가 생기면 새로고침 없이 '실시간'으로 감지해서 내부 코드를 실행합니다.
+        onSnapshot(q, (snapshot) => {
+            // 화면에 그려져 있던 기존 리스트를 싹 비우고 최신 데이터로 다시 그립니다.
+            displayList.innerHTML = '';
+
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                
+                // 아직 타임스탬프가 서버에 찍히기 전(전송 순간)이면 에러 방지를 위해 패스합니다
+                if (!data.timestamp) return; 
+
+                // 메시지 한 줄(li 태그)을 새로 만듭니다.
+                const li = document.createElement('li');
+                li.className = 'message-item';
+
+                // 닉네임 영역 생성
+                const nicknameDiv = document.createElement('div');
+                nicknameDiv.className = 'msg-nickname';
+                nicknameDiv.innerText = data.nickname;
+
+                // 메시지 본문 영역 생성
+                const textDiv = document.createElement('div');
+                textDiv.className = 'msg-text';
+                textDiv.innerText = data.message;
+
+                // 조립해서 화면 리스트에 추가합니다.
+                li.appendChild(nicknameDiv);
+                li.appendChild(textDiv);
+                displayList.appendChild(li);
+            });
+
+            async function clearAllMessages() {
+                if(!confirm("진짜로 모든 응원 메시지를 삭제하시겠습니까? (복구 불가능)")) {
+                    return;
+                }
+
+                try {
+                    // 현재 내 데이터베이스(cheers)에 있는 모든 문서(메시지)를 긁어옵니다.
+                    const querySnapshot = await getDocs(collection(db, "cheers"));
+                    
+                    // 하나씩 돌면서 싹 다 지웁니다.
+                    const deletePromises = querySnapshot.docs.map(document => 
+                        deleteDoc(doc(db, "cheers", document.id))
+                    );
+                    
+                    await Promise.all(deletePromises);
+                    alert("모든 데이터가 성공적으로 초기화되었습니다!");
+
+                } catch (error) {
+                    console.error("초기화 실패: ", error);
+                    alert("초기화 도중 오류가 발생했습니다.");
+                }
+            }
+            
+            // HTML 버튼에서 함수를 인식할 수 있도록 연결
+            window.clearAllMessages = clearAllMessages;
+
+        });
+    </script>
+</body>
+</html>

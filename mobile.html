@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOTTE OPEN - 응원 메시지 보내기</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: #E2F5FC;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .header {
+            background-color: #0A1931;
+            color: white;
+            text-align: center;
+            padding: 30px 20px;
+        }
+        .header h1 {
+            font-size: 20px;
+            margin: 0 0 10px 0;
+            letter-spacing: 1px;
+        }
+        .header p {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 0;
+        }
+        .content {
+            padding: 20px;
+            flex: 1;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .input-group input, .input-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+        .input-group textarea {
+            height: 120px;
+            resize: none;
+        }
+        .btn-submit {
+            background-color: #E50012;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>LOTTE OPEN</h1>
+        <p>선수들에게 응원 메시지 보내기</p>
+    </div>
+
+    <div class="content">
+        <div class="input-group">
+            <label for="nickname">닉네임을 입력해주세요</label>
+            <input type="text" id="nickname" placeholder="롯데오픈">
+        </div>
+
+        <div class="input-group">
+            <label for="message">응원 메시지를 입력해주세요</label>
+            <textarea id="message" placeholder="김효주프로 화이팅, 롯데화이팅"></textarea>
+        </div>
+    </div>
+
+    <button class="btn-submit" onclick="sendMessage()">응원메세지 보내기</button>
+
+    <script type="module">
+        // Firebase 기능을 인터넷에서 실시간으로 불러옵니다
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 🔥 [주의] 이 부분을 방금 파이어베이스 콘솔에서 복사한 본인의 키값으로 통째로 덮어씌워 주세요!
+          const firebaseConfig = {
+            apiKey: "AIzaSyAkgyNVDOT_VHkBsknq3On-37CjXfw6oBc",
+            authDomain: "lotte-open-event.firebaseapp.com",
+            projectId: "lotte-open-event",
+            storageBucket: "lotte-open-event.firebasestorage.app",
+            messagingSenderId: "542094366841",
+            appId: "1:542094366841:web:b269bc77fb4bda3dd35ca8"
+        };
+
+        // Firebase 및 데이터베이스 초기화
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // 버튼을 누르면 실행되는 진짜 전송 함수
+        async function sendMessage() {
+            const nicknameInput = document.getElementById('nickname');
+            const messageInput = document.getElementById('message');
+
+            const nickname = nicknameInput.value.trim();
+            const message = messageInput.value.trim();
+
+            // 유효성 검사
+            if(!nickname || !message) {
+                alert('닉네임과 응원 메시지를 모두 입력해주세요!');
+                return;
+            }
+            
+            const badWords = ["ㅅㅂ", "시발", "미친", "년", "놈", "좆", "병신", "ㅄ", "ㅂㅅ", "개새끼", "썅", "샹", "보지", "자지"]; // 금지어 목록
+            let isBadInput = false;
+
+            // 1. 닉네임에 금지어가 포함되어 있는지 검사
+            badWords.forEach(word => {
+                if (nickname.includes(word)) {
+                    isBadInput = true;
+                }
+            });
+
+            // 2. 메시지에 금지어가 포함되어 있는지 검사
+            badWords.forEach(word => {
+                if (message.includes(word)) {
+                    isBadInput = true;
+                }
+            });
+
+            // 3. 둘 중 하나라도 걸리면 전송을 아예 차단하고 경고창을 띄웁니다
+            if (isBadInput) {
+                alert("닉네임 또는 메시지에 부적절한 단어가 포함되어 있어 보낼 수 없습니다. 올바른 문구로 다시 작성해 주세요!");
+                return; // 여기서 함수를 강제 종료하여 파이어베이스에 저장되지 않도록 막습니다.
+            }
+            // -------------------------------------------------------------------------
+
+            try {
+                // 검사를 무사히 통과한 깨끗한 원본 데이터를 저장합니다
+                await addDoc(collection(db, "cheers"), {
+                    nickname: nickname,
+                    message: message, 
+                    timestamp: serverTimestamp()
+                });
+
+                // 성공 메시지 창 띄우기
+                alert('응원해주셔서 감사합니다!');
+                
+                // 입력창 비우기
+                nicknameInput.value = '';
+                messageInput.value = '';
+
+            } catch (error) {
+                console.error("데이터 저장 실패: ", error);
+                alert("메시지 전송에 실패했습니다. 다시 시도해주세요.");
+            }
+        }
+
+        // HTML 버튼에서 이 자바스크립트 함수를 알아볼 수 있도록 연결해주는 작업입니다
+        window.sendMessage = sendMessage;
+    </script>
+</body>
+</html>
