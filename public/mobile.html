@@ -4,21 +4,42 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LOTTE OPEN - 응원 메시지 보내기</title>
-    <style>
+<style>
         body {
             margin: 0;
             padding: 0;
-            font-family: 'Malgun Gothic', sans-serif;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
             background-color: #E2F5FC;
             display: flex;
             flex-direction: column;
-            height: 100vh;
+            min-height: 100vh; /* height: 100vh 대신 고정 스크롤 대응 */
+            box-sizing: border-box;
         }
+
+        /* 스마트폰 화면 좌우 최대 너비 안전 장치 */
+        .mobile-container {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            background-color: #E2F5FC;
+            position: relative;
+        }
+
         .header {
             background-color: #0A1931;
             color: white;
             text-align: center;
-            padding: 30px 20px;
+            padding: 25px 20px 30px 20px;
+        }
+        .header .logo {
+            margin-bottom: 16px;
+        }
+        .header .logo img {
+            height: 60px; /* 스마트폰 화면에 맞게 적당한 밸런스로 조절 */
+            width: auto;
         }
         .header h1 {
             font-size: 20px;
@@ -30,10 +51,19 @@
             font-weight: bold;
             margin: 0;
         }
-        .content {
-            padding: 20px;
+
+        /* [수정] flex: 1을 빼고, 위아래 여백을 좁혀서 세로 길이를 줄였습니다. */
+        .content1 {
+            background-color: rgba(10, 25, 49, 0.04); /* 투명도 표현 개선 */      
+            padding: 30px 20px 10px 20px; 
+        }
+
+        /* [수정] 입력창들이 있는 content2가 남은 화면을 유연하게 꽉 채우도록 설정 */
+        .content2 {
+            padding: 25px 20px 100px 20px; /* 버튼이 놓일 하단 공간(100px) 확보 */
             flex: 1;
         }
+
         .input-group {
             margin-bottom: 20px;
         }
@@ -44,54 +74,70 @@
             margin-bottom: 8px;
             font-weight: bold;
         }
-        .input-group input, .input-group textarea {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            box-sizing: border-box;
-            font-size: 15px;
-        }
+
+        /* [수정] input과 textarea의 글씨체를 통일시켰습니다. */
+        .input-group input, 
         .input-group textarea {
-            height: 120px;
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #BEE3F8;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+            /* ★ 이 부분이 글씨체를 통일시키는 핵심 코드입니다 */
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; 
+            outline: none;
+        }
+        
+        .input-group textarea {
+            height: 140px;
             resize: none;
         }
+
+        /* [수정] 모바일 키보드 팅김 방지를 위해 하단 절대 고정으로 변경 */
         .btn-submit {
             background-color: #E50012;
             color: white;
             border: none;
             width: 100%;
-            padding: 16px;
-            font-size: 16px;
+            padding: 18px;
+            font-size: 18px;
             font-weight: bold;
             cursor: pointer;
-            position: fixed;
+            position: absolute; /* fixed 대신 absolute를 사용하여 컨테이너 하단에 밀착 */
             bottom: 0;
             left: 0;
+        }
+        .btn-submit:active {
+            background-color: #B3000E; /* 터치했을 때 피드백 효과 */
         }
     </style>
 </head>
 <body>
-
-    <div class="header">
-        <h1>LOTTE OPEN</h1>
-        <p>선수들에게 응원 메시지 보내기</p>
-    </div>
-
-    <div class="content">
-        <div class="input-group">
-            <label for="nickname">닉네임을 입력해주세요</label>
-            <input type="text" id="nickname" placeholder="롯데오픈">
+    <div class="mobile-container">
+        <div class="header">
+            <div class="logo">
+                <img src="white_logo.png" alt="Lotte Open 로고">
+            </div>
+            <p>선수들에게 응원 메시지 보내기</p>
         </div>
 
-        <div class="input-group">
-            <label for="message">응원 메시지를 입력해주세요</label>
-            <textarea id="message" placeholder="김효주프로 화이팅, 롯데화이팅"></textarea>
+        <div class="content1">
+            <div class="input-group">
+                <label for="nickname">닉네임을 입력해주세요</label>
+                <input type="text" id="nickname" placeholder="갤러리">
+            </div>
         </div>
+
+        <div class="content2">
+            <div class="input-group">
+                <label for="message">응원 메시지를 입력해주세요</label>
+                <textarea id="message" placeholder="롯데 오픈 화이팅, 프로님 화이팅"></textarea>
+            </div>
+        </div>
+
+        <button class="btn-submit" onclick="sendMessage()">응원메세지 보내기</button>
     </div>
-
-    <button class="btn-submit" onclick="sendMessage()">응원메세지 보내기</button>
-
     <script type="module">
         // Firebase 기능을 인터넷에서 실시간으로 불러옵니다
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
