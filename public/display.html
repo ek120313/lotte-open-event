@@ -5,98 +5,95 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LOTTE OPEN - 실시간 응원 메시지 송출</title>
     <style>
+        /* 1. 전체 바디: 고정된 배경 이미지 한 장을 꽉 차게 배치 */
         body {
             margin: 0;
             padding: 0;
             font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
-            /* 배경 이미지가 들어갈 액자 틀의 바깥 영역 배경색 */
-            background-color: #F0F4F8; 
+            
+            /* 다운로드한 이미지를 bg_total.png 로 저장해서 public 폴더에 넣어주세요 */
+            background: url('bg_total.jpg') no-repeat center center;
+            background-size: cover; /* 이미지가 화면 크기에 맞춰 꽉 차게 설정 */
+            
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             height: 100vh;
             box-sizing: border-box;
             overflow: hidden;
-        }
-
-        /* [반영] 상하좌우 여백을 주면서 배경 이미지를 품는 전체 액자 래퍼 */
-        .body-wrapper {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            box-sizing: border-box;
-            background: url('bg.png') no-repeat center center;
-            background-size: cover;
-            padding: 30px; /* 여기서 상하좌우 여백 크기를 자유롭게 조절하세요 */
-            height: 100%;
             position: relative;
         }
 
-        .container {
-            background-color: white;
-            margin: 50px 80px 140px 80px;
-            flex: 1;
-            border-radius: 8px;
-            display: flex;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            overflow: hidden;
+        /* 2. 관리자 버튼: 이미지에 영향을 주지 않도록 좌측 상단 절대 위치 */
+        .admin-box {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+        }
+        .admin-box button {
+            background-color: rgba(102, 102, 102, 0.4);
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
         }
 
-        .left-panel {
+        /* 3. 콘텐츠 전체 영역: 이미지 내부 흰색 테두리 사각형과 일치시킵니다. */
+        .content-frame {
+            position: absolute;
+            /* 배경 이미지 속 흰색 테두리 사각형의 대략적인 위치를 잡아줍니다. F12로 보며 조절 필요 */
+            top: 10%; 
+            left: 5%;
+            right: 5%;
+            bottom: 20%; 
+            display: flex;
+            width: 90%;
+            height: 70%;
+            box-sizing: border-box;
+        }
+
+        /* 4. 왼쪽: 오직 QR 코드만 들어갈 공간 */
+        .qr-section {
             width: 40%;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            border-right: 1px solid #E6ECE9;
-            padding: 40px;
-            text-align: center;
+            height: 100%;
         }
-
-        .qr-title {
-            font-size: 26px;
-            font-weight: 800;
-            line-height: 1.4;
-            margin-top: 20px;
-            margin-bottom: 25px;
-            color: #222;
-        }
-        .qr-title span {
-            color: #E50012;
-        }
-
-        .qr-image {
-            width: 140px;
-            height: 140px;
-            background-color: white;
+        .qr-placeholder {
+            /* QR 코드가 배치될 배경 이미지 속 어두운 사각형 위치에 맞춥니다. */
+            width: 250px;
+            height: 250px;
+            background-color: transparent; /* 이미지 뒤 어두운 박스를 활용 */
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 25px;
+            margin-top: 220px;
+            margin-left: 140px;
+            
+            /* 배율 최적화: 화면 크기에 맞춰 QR 코드도 리사이징 */
+            width: 30vh;
+            height: 30vh;
+            max-width: 300px;
+            max-height: 300px;
         }
-
-        .left-logo {
+        .qr-placeholder img {
             width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-top: 15px; /* QR 코드와의 사이 여백 */
-            margin-bottom: 20px; /* 하단과의 사이 여백 */
-        }
-        
-        .left-logo img {
-            /* [배율 최적화] 화면 높이에 비례해 부드럽게 리사이징 되도록 설정 */
-            height: 10vh; 
-            max-height: 100px; /* 너무 커지지 않도록 마지노선 지정 */
-            width: auto;
+            height: 100%;
             object-fit: contain;
-        }        
+        }
 
-        .right-panel {
+        /* 5. 오른쪽: 오직 메시지 송출 영역만 들어갈 공간 */
+        .message-section {
             width: 60%;
-            padding: 40px;
             display: flex;
             flex-direction: column;
+            padding: 4vw; /* 유동적인 여백 */
             box-sizing: border-box;
+            height: 100%;
         }
 
         .message-list {
@@ -105,15 +102,17 @@
             margin: 0;
             overflow-y: auto;
             flex: 1;
+            height: 100%;
         }
 
+        /* 메시지 아이템 스타일 (이전과 동일) */
         .message-item {
             display: flex;
             align-items: center;
             background-color: #F4F9FC;
             padding: 15px 25px;
             margin-bottom: 15px;
-            border-radius: 30px; /* 기획안 캡슐 형태 */
+            border-radius: 30px; 
             box-shadow: 0 2px 8px rgba(0,0,0,0.04);
             animation: slideUpFade 0.5s ease-out; 
         }
@@ -127,7 +126,7 @@
             font-weight: 700;
             width: 25%;
             color: #333;
-            font-size: 16px;
+            font-size: calc(13px + 0.2vw); /* 유동 폰트 크기 */
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -137,64 +136,36 @@
             width: 75%;
             padding-left: 20px;
             color: #444;
-            font-size: 17px;
+            font-size: calc(14px + 0.2vw); /* 유동 폰트 크기 */
             font-weight: 500;
-        }
-
-        /* 관리자 버튼 스타일 구역 좌측 상단에 작게 고정 */
-        .admin-box {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            z-index: 100;
-        }
-        .admin-box button {
-            background-color: rgba(102, 102, 102, 0.5);
-            color: white;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 11px;
-        }
-        .admin-box button:hover {
-            background-color: #666;
+            word-break: break-all;
         }
     </style>
 </head>
 <body>
+    
+    <div class="admin-box">
+        <button onclick="clearAllMessages()">데이터 초기화 (관리자용)</button>
+    </div>
 
-    <div class="body-wrapper">
-        
-        <div class="admin-box">
-            <button onclick="clearAllMessages()">데이터 초기화 (관리자용)</button>
-        </div>
-
-        <div class="container">
-            <div class="left-panel">
-                <div class="qr-title">
-                    <span>QR코드를 스캔하여</span><br>
-                    선수들에게 응원 메시지를<br>
-                    보내주세요!
-                </div>
-                <div class="qr-image" id="qr-container">
-                    <img src="qr.png" alt="QR Code" style="width: 100%; height: 100%; object-fit: contain;">
-                </div>
-                <div class="left-logo">
-                    <img src="black_logo.png" alt="LOTTE OPEN 로고">
-</div>
-            </div>
-
-            <div class="right-panel">
-                <ul class="message-list" id="display-list"></ul>
+    <div class="content-frame">
+        <div class="qr-section">
+            <div class="qr-placeholder" id="qr-container">
+                <img src="qr.png" alt="QR Code">
             </div>
         </div>
 
-    </div> <script type="module">
+        <div class="message-section">
+            <ul class="message-list" id="display-list"></ul>
+        </div>
+    </div>
+
+    <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
+        // 🔥 [필수] 이 부분을 본인의 파이어베이스 키값으로 똑같이 덮어씌워 주세요!
         const firebaseConfig = {
             apiKey: "AIzaSyAkgyNVDOT_VHkBsknq3On-37CjXfw6oBc",
             authDomain: "lotte-open-event.firebaseapp.com",
@@ -210,7 +181,7 @@
         const displayList = document.getElementById('display-list');
         const q = query(collection(db, "cheers"), orderBy("timestamp", "desc"));
 
-        // 1. 실시간 데이터 감지 엔진 (독립 배치)
+        // 실시간 데이터 감지 및 화면 갱신
         onSnapshot(q, (snapshot) => {
             displayList.innerHTML = '';
 
@@ -235,7 +206,7 @@
             });
         });
 
-        // 2. 관리자 데이터 초기화 함수 (onSnapshot 외부로 탈출 성공!)
+        // 관리자 데이터 초기화 함수
         async function clearAllMessages() {
             if(!confirm("진짜로 모든 응원 메시지를 삭제하시겠습니까? (복구 불가능)")) {
                 return;
@@ -256,7 +227,7 @@
             }
         }
         
-        // 전역 window 객체에 바인딩하여 HTML 버튼 클릭 인식 활성화
+        // 전역 window 객체에 바인딩
         window.clearAllMessages = clearAllMessages;
     </script>
 </body>
