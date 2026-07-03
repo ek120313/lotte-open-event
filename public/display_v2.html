@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOTTE OPEN - 실시간 응원 메시지 송출</title>
+    <style>
+        /* 1. 전체 바디: 고정된 배경 이미지 한 장을 꽉 차게 배치 */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            
+            /* 기획안 하단 바와 일치하는 남색(#0B132A)으로 여백 배경색 설정 */
+            background-color: #0B132A; 
+            
+            /* cover 대신 contain을 사용하여 이미지가 화면 비율에 맞춰 절대 잘리지 않도록 함 */
+            background: url('bg_qr_total.jpg') no-repeat center center;
+            background-size: contain; 
+            
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            box-sizing: border-box;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 2. 관리자 버튼: 이미지에 영향을 주지 않도록 좌측 상단 절대 위치 */
+        .admin-box {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+        }
+        .admin-box button {
+            background-color: rgba(102, 102, 102, 0.4);
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        /* 3. 콘텐츠 전체 영역: 이미지 내부 흰색 테두리 사각형과 일치시킵니다. */
+        .content-frame {
+            position: absolute;
+            
+            /* [핵심] 화면 기준(vw/vh)이 아니라, contain된 배경 이미지의 크기에 링크를 겁니다.
+               배경이 16:9 비율이므로, 가로세로 중 가득 찬 쪽을 기준으로 삼는 vmax 단위를 사용합니다. */
+            width: 76vmax; 
+            height: 42.75vmax; /* 정확히 16:9 비율(76 * 9 / 16)로 고정 틀 생성 */
+            
+            /* 모니터가 너무 커지거나 작아질 때를 대비한 마지노선 락(Lock) */
+            max-width: 90%;
+            max-height: 55vh;
+
+            /* 언제나 화면 정중앙에 위치하도록 배치 */
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            
+            display: flex;
+            box-sizing: border-box;
+            overflow: hidden; /* 영역을 이탈하는 자식 요소는 무조건 컷 */
+        }
+
+        /* 왼쪽 공간: 배경 이미지 자체에 QR이 그려져 있으므로, 
+           여기서는 투명한 가상의 벽(더미 공간) 역할만 수행하여 우측 메시지를 밀어줍니다. */
+        .qr-section {
+            width: 44%; /* 흰색 박스 내부에서 QR문구가 차지하는 가로 비율 */
+            height: 100%;
+            box-sizing: border-box;
+            background: transparent; 
+        }
+        
+        /* QR이 빠졌으므로 플레이스홀더 영역은 화면에서 보이지 않게 숨김 처리 */
+        .qr-placeholder {
+            display: none;
+        }
+
+    /* [핵심 수정] 오른쪽: 메시지 영역이 하얀 도화지 우측 경계선을 절대 뚫지 못하게 방어 */
+        .message-section {
+            width: 56%; 
+            display: flex;
+            flex-direction: column;
+            
+            /* 오른쪽 패딩을 5% 단위로 주어, 화면이 줄어들면 여백도 함께 유동적으로 줄어들게 만듭니다.
+               메시지 캡슐이 우측 끝 흰색 라운드 테두리에 부딪히는 현상을 원천 차단합니다. */
+            padding: 30px 3% 20px 10px; 
+            box-sizing: border-box;
+            height: 100%;
+            justify-content: flex-start;
+            overflow: hidden;
+        }
+
+.message-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto; 
+            height: 100%;
+            width: 100%; /* 다시 100%로 꽉 채워줍니다 */
+            display: flex;
+            flex-direction: column;
+
+            /* 크롬, 사파리, 오페라에서 스크롤바를 숨기는 마법의 코드 */
+            &::-webkit-scrollbar {
+                display: none; 
+            }
+            /* 파이어폭스, IE에서 스크롤바 숨기기 */
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+
+        /* 메시지 아이템 스타일 */
+        .message-item {
+            display: flex;
+            align-items: center;
+            background-color: #F4F9FC;
+            padding: 14px 28px;
+            margin-bottom: 14px;
+            border-radius: 30px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            animation: slideUpFade 0.5s ease-out; 
+            box-sizing: border-box;
+            width: 100%;
+            flex-shrink: 0; /* 메시지가 많아져도 캡슐 높이가 찌그러지지 않게 정밀 고정 */
+        }
+
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg-nickname {
+            font-weight: 700;
+            width: 25%;
+            color: #333;
+            font-size: calc(13px + 0.15vw); 
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .msg-text {
+            width: 75%;
+            padding-left: 15px;
+            color: #444;
+            font-size: calc(14px + 0.15vw); 
+            font-weight: 500;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    
+    <div class="admin-box">
+        <button onclick="clearAllMessages()">데이터 초기화 (관리자용)</button>
+    </div>
+
+    <div class="content-frame">
+        <div class="qr-section">
+            <div class="qr-placeholder"></div>
+        </div>
+
+        <div class="message-section">
+            <ul class="message-list" id="display-list"></ul>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 파이어베이스 설정 복구 완료
+        const firebaseConfig = {
+            apiKey: "AIzaSyAkgyNVDOT_VHkBsknq3On-37CjXfw6oBc",
+            authDomain: "lotte-open-event.firebaseapp.com",
+            projectId: "lotte-open-event",
+            storageBucket: "lotte-open-event.firebasestorage.app",
+            messagingSenderId: "542094366841",
+            appId: "1:542094366841:web:b269bc77fb4bda3dd35ca8"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const displayList = document.getElementById('display-list');
+        const q = query(collection(db, "cheers"), orderBy("timestamp", "desc"));
+
+        // 실시간 데이터 감지 및 화면 갱신
+        onSnapshot(q, (snapshot) => {
+            displayList.innerHTML = '';
+
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                if (!data.timestamp) return; 
+
+                const li = document.createElement('li');
+                li.className = 'message-item';
+
+                const nicknameDiv = document.createElement('div');
+                nicknameDiv.className = 'msg-nickname';
+                nicknameDiv.innerText = data.nickname;
+
+                const textDiv = document.createElement('div');
+                textDiv.className = 'msg-text';
+                textDiv.innerText = data.message;
+
+                li.appendChild(nicknameDiv);
+                li.appendChild(textDiv);
+                displayList.appendChild(li);
+            });
+        });
+
+        // 관리자 데이터 초기화 함수
+        async function clearAllMessages() {
+            if(!confirm("진짜로 모든 응원 메시지를 삭제하시겠습니까? (복구 불가능)")) {
+                return;
+            }
+
+            try {
+                const querySnapshot = await getDocs(collection(db, "cheers"));
+                const deletePromises = querySnapshot.docs.map(document => 
+                    deleteDoc(doc(db, "cheers", document.id))
+                );
+                
+                await Promise.all(deletePromises);
+                alert("모든 데이터가 성공적으로 초기화되었습니다!");
+
+            } catch (error) {
+                console.error("초기화 실패: ", error);
+                alert("초기화 도중 오류가 발생했습니다.");
+            }
+        }
+        
+        // 전역 window 객체에 바인딩
+        window.clearAllMessages = clearAllMessages;
+    </script>
+</body>
+</html>

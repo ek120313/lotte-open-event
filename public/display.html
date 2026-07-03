@@ -81,14 +81,13 @@
             display: none;
         }
 
-    /* [핵심 수정] 오른쪽: 메시지 영역이 하얀 도화지 우측 경계선을 절대 뚫지 못하게 방어 */
+        /* 오른쪽: 메시지 영역이 하얀 도화지 우측 경계선을 절대 뚫지 못하게 방어 */
         .message-section {
             width: 56%; 
             display: flex;
             flex-direction: column;
             
-            /* 오른쪽 패딩을 5% 단위로 주어, 화면이 줄어들면 여백도 함께 유동적으로 줄어들게 만듭니다.
-               메시지 캡슐이 우측 끝 흰색 라운드 테두리에 부딪히는 현상을 원천 차단합니다. */
+            /* 오른쪽 패딩을 3% 단위로 주어 스크롤바와 메시지 이탈 방지 */
             padding: 30px 3% 20px 10px; 
             box-sizing: border-box;
             height: 100%;
@@ -96,23 +95,25 @@
             overflow: hidden;
         }
 
-.message-list {
+        .message-list {
             list-style: none;
             padding: 0;
             margin: 0;
             overflow-y: auto; 
             height: 100%;
-            width: 100%; /* 다시 100%로 꽉 채워줍니다 */
+            width: 100%; 
             display: flex;
             flex-direction: column;
 
-            /* 크롬, 사파리, 오페라에서 스크롤바를 숨기는 마법의 코드 */
-            &::-webkit-scrollbar {
-                display: none; 
+            /* 크롬, 사파리, 오페라에서 스크롤바를 은은하게 커스텀 처리 */
+            &::-webkit-scrollbar { width: 12px; }
+            &::-webkit-scrollbar-track { background: transparent; }
+            &::-webkit-scrollbar-thumb {
+                background-color: rgba(0, 0, 0, 0.15);
+                border-radius: 10px;
+                border: 4px solid transparent;
+                background-clip: padding-box;
             }
-            /* 파이어폭스, IE에서 스크롤바 숨기기 */
-            -ms-overflow-style: none;  /* IE and Edge */
-            scrollbar-width: none;  /* Firefox */
         }
 
         /* 메시지 아이템 스타일 */
@@ -121,13 +122,14 @@
             align-items: center;
             background-color: #F4F9FC;
             padding: 14px 28px;
-            margin-bottom: 14px;
+            margin: 0 10px 14px 0; 
             border-radius: 30px; 
             box-shadow: 0 2px 8px rgba(0,0,0,0.03);
             animation: slideUpFade 0.5s ease-out; 
             box-sizing: border-box;
-            width: 100%;
+            width: 96%;
             flex-shrink: 0; /* 메시지가 많아져도 캡슐 높이가 찌그러지지 않게 정밀 고정 */
+            position: relative; /* 우측 X 버튼 배치를 위한 기준점 */
         }
 
         @keyframes slideUpFade {
@@ -146,12 +148,48 @@
         }
 
         .msg-text {
-            width: 75%;
+            width: 65%; /* X 버튼 공간(약 10%)을 비워두기 위해 75%에서 65%로 유지 */
             padding-left: 15px;
             color: #444;
             font-size: calc(14px + 0.15vw); 
             font-weight: 500;
             word-break: break-all;
+        }
+
+        /* [요청 반영] 네모 형태의 투명 배경 삭제 버튼 스타일 */
+        .btn-delete-each {
+            position: absolute;
+            right: 22px;
+            top: 50%;
+            transform: translateY(-50%);
+            
+            /* 내부 컬러는 완전 투명하게 선언 */
+            background-color: transparent; 
+            
+            /* 테두리는 선명하고 덜 투명하게 (롯데 레드 진한 색상에 불투명도 85% 적용) */
+            border: 2px solid #F4F9FC; 
+            color: #eaf4fa; /* 글자색도 테두리와 동일하게 매칭 */
+            
+            /* 동그라미 제거 후 부드러운 네모(각진 느낌)로 세팅 */
+            width: 26px;
+            height: 26px;
+            border-radius: 6px; 
+            
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            line-height: 22px; /* 보더 두께 2px 고려하여 정중앙 정렬 */
+            text-align: center;
+            padding: 0;
+            box-sizing: border-box;
+            transition: all 0.2s;
+        }
+
+        /* 버튼 위에 마우스를 올리거나 터치했을 때 피드백 */
+        .btn-delete-each:hover {
+            background-color: #F4F9FC; /* 살짝 붉은 기가 도는 투명으로 변경 */
+            border-color: #F4F9FC;  /* 테두리를 완전 불투명하게 */
+            color: #e9f0f5; 
         }
     </style>
 </head>
@@ -176,7 +214,7 @@
         import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-        // 파이어베이스 설정 복구 완료
+        // 파이어베이스 설정
         const firebaseConfig = {
             apiKey: "AIzaSyAkgyNVDOT_VHkBsknq3On-37CjXfw6oBc",
             authDomain: "lotte-open-event.firebaseapp.com",
@@ -191,6 +229,18 @@
 
         const displayList = document.getElementById('display-list');
         const q = query(collection(db, "cheers"), orderBy("timestamp", "desc"));
+
+        // 클릭 즉시 파이어베이스에서 해당 도큐먼트 하나만 지우는 함수
+        async function deleteThisMessage(docId) {
+            // if(!confirm("이 메시지를 즉시 삭제하시겠습니까?")) return;
+
+            try {
+                await deleteDoc(doc(db, "cheers", docId));
+            } catch (error) {
+                console.error("개별 삭제 실패: ", error);
+                alert("삭제 처리 중 오류가 발생했습니다.");
+            }
+        }
 
         // 실시간 데이터 감지 및 화면 갱신
         onSnapshot(q, (snapshot) => {
@@ -211,13 +261,21 @@
                 textDiv.className = 'msg-text';
                 textDiv.innerText = data.message;
 
+                // 개별 X 버튼 생성
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn-delete-each';
+                deleteBtn.innerText = 'X';
+                deleteBtn.onclick = () => deleteThisMessage(doc.id);
+
                 li.appendChild(nicknameDiv);
                 li.appendChild(textDiv);
+                li.appendChild(deleteBtn);
+                
                 displayList.appendChild(li);
             });
         });
 
-        // 관리자 데이터 초기화 함수
+        // 관리자 데이터 전체 초기화 함수
         async function clearAllMessages() {
             if(!confirm("진짜로 모든 응원 메시지를 삭제하시겠습니까? (복구 불가능)")) {
                 return;
@@ -240,6 +298,7 @@
         
         // 전역 window 객체에 바인딩
         window.clearAllMessages = clearAllMessages;
+        window.deleteThisMessage = deleteThisMessage;
     </script>
 </body>
 </html>

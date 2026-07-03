@@ -111,9 +111,83 @@
         .btn-submit:active {
             background-color: #B3000E; /* 터치했을 때 피드백 효과 */
         }
+    
+        /* --- [새로 추가] 접속 시 안내 팝업(모달) CSS 스타일 --- */
+        .notice-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); /* 뒷배경 어둡게 블러 효과 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999; /* 무조건 최상단 노출 */
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .notice-modal-content {
+            background-color: white;
+            width: 100%;
+            max-width: 360px; /* 스마트폰 맞춤형 컴팩트 너비 */
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            animation: modalFadeIn 0.3s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .notice-modal-body {
+            padding: 30px 24px;
+            text-align: center;
+            font-size: 16px;
+            color: #333;
+            line-height: 1.6;
+            word-break: keep-all; /* 단어 단위 줄바꿈으로 가독성 향상 */
+            font-weight: 500;
+        }
+
+        .notice-modal-body .title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #0A1931;
+            margin-bottom: 14px;
+            display: block;
+        }
+
+        .notice-modal-btn {
+            background-color: #0A1931; /* 롯데 네이비 톤앤매너 매칭 */
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .notice-modal-btn:active {
+            background-color: #050d1a;
+        }
     </style>
 </head>
 <body>
+    <div id="noticeModal" class="notice-modal-overlay">
+        <div class="notice-modal-content">
+            <div class="notice-modal-body">
+                <span class="title">📢 안내 말씀</span>
+                정치적 내용, 비방, 욕설 및 부적절한 표현이 포함된 메시지는 게시가 제한될 수 있습니다.
+            </div>
+            <button class="notice-modal-btn" onclick="closeNoticeModal()">확인했습니다</button>
+        </div>
+    </div>
+
     <div class="mobile-container">
         <div class="header">
             <div class="logo">
@@ -136,7 +210,7 @@
             </div>
         </div>
 
-        <button class="btn-submit" onclick="sendMessage()">응원메세지 보내기</button>
+        <button class="btn-submit" onclick="sendMessage()">응원메시지 보내기</button>
     </div>
     <script type="module">
         // Firebase 기능을 인터넷에서 실시간으로 불러옵니다
@@ -157,6 +231,14 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
+        // [새로 추가] 팝업 닫기 함수
+        function closeNoticeModal() {
+            const modal = document.getElementById('noticeModal');
+            if (modal) {
+                modal.style.display = 'none';
+            }
+        }
+
         // 버튼을 누르면 실행되는 진짜 전송 함수
         async function sendMessage() {
             const nicknameInput = document.getElementById('nickname');
@@ -171,27 +253,45 @@
                 return;
             }
             
-            const badWords = ["ㅅㅂ", "시발", "미친", "년", "놈", "좆", "병신", "ㅄ", "ㅂㅅ", "개새끼", "썅", "샹", "보지", "자지"]; // 금지어 목록
+            // --- [수정] 외부 비속어 필터링 API 도입 부분 ---
+            // 닉네임과 메시지를 한 번에 검사하기 위해 콤마(,)나 공백으로 합쳐서 보냅니다.
+            // --- [개선] 1차 초성/강력 욕설 로컬 필터 + 2차 API 하이브리드 검사 ---
+            const checkText = `${nickname} ${message}`;
+            
+            //현장에서 절대 뚫리면 안 되는 초성 및 핵심 비속어 리스트
+            const urgentBadWords = ["대통령", "석열", "재명", "민주", "진보", "보수", "빨갱이", "시1발", "병1신", "씨발", "ㅅㅂ", "시발", "미친", "년", "놈", "좆", "ㅈ같", "병신", "ㅄ", "ㅂㅅ", "개새끼", "썅", "샹", "보지", "자지"];
             let isBadInput = false;
 
-            // 1. 닉네임에 금지어가 포함되어 있는지 검사
-            badWords.forEach(word => {
-                if (nickname.includes(word)) {
+            // 1차 필터링: 로컬에서 초성/단어 검사
+            urgentBadWords.forEach(word => {
+                if (checkText.includes(word)) {
                     isBadInput = true;
                 }
             });
 
-            // 2. 메시지에 금지어가 포함되어 있는지 검사
-            badWords.forEach(word => {
-                if (message.includes(word)) {
-                    isBadInput = true;
+            // 2차 필터링: 로컬 필터를 통과했다면 외부 API로 딥러닝/문맥 검사 진행
+            if (!isBadInput) {
+                try {
+                    const response = await fetch(`https://api.un crappy-word-checker.인터넷/check?text=${encodeURIComponent(checkText)}`); 
+                    if (response.ok) {
+                        const result = await response.json();
+                        
+                        // ⚠️ [체크 포인트] 실제 사용 중이신 API의 JSON 응답 필드명(예: result.is_bad 또는 result.data)에 맞게 
+                        // 아래의 result.bad 부분을 정확히 수정해 주셔야 작동합니다!
+                        if (result.bad || result.containsProfanity || result.result === "bad") {
+                            isBadInput = true;
+                        }
+                    }
+                } catch (apiError) {
+                    console.error("비속어 API 오류:", apiError);
+                    // API가 터져도 1차 로컬 필터가 받아줬으므로 안전합니다.
                 }
-            });
+            }
 
-            // 3. 둘 중 하나라도 걸리면 전송을 아예 차단하고 경고창을 띄웁니다
+            // 최종 걸러진 경우 차단
             if (isBadInput) {
-                alert("닉네임 또는 메시지에 부적절한 단어가 포함되어 있어 보낼 수 없습니다. 올바른 문구로 다시 작성해 주세요!");
-                return; // 여기서 함수를 강제 종료하여 파이어베이스에 저장되지 않도록 막습니다.
+                alert("닉네임 또는 메시지에 부적절한 표현이 포함되어 있어 보낼 수 없습니다. 올바른 문구로 다시 작성해 주세요!");
+                return; 
             }
             // -------------------------------------------------------------------------
 
@@ -217,7 +317,9 @@
         }
 
         // HTML 버튼에서 이 자바스크립트 함수를 알아볼 수 있도록 연결해주는 작업입니다
+        // 전역 바인딩
         window.sendMessage = sendMessage;
+        window.closeNoticeModal = closeNoticeModal;
     </script>
 </body>
 </html>
